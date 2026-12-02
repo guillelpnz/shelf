@@ -1,5 +1,7 @@
 # Active work
 
+State as of 2026-12-02, checked against GitHub.
+
 ## Current objective
 
 Get shelf ready for book clubs (S7). Start by versioning the file format (C2),
@@ -7,30 +9,46 @@ then add tags (C1). Meanwhile, learn the parallel-agents flow.
 
 ## Next step
 
-C2: version the file format. It needs a GitHub issue first, and only the
-maintainer creates issues.
+Start tracks A, B and C in parallel, each in its own worktree. See
+[`tracks.md`](tracks.md).
 
 ## Active tracks
 
+One row per track from [`tracks.md`](tracks.md), highest priority first.
+
 | Track | Issue | PR | State | Next gate |
 | --- | --- | --- | --- | --- |
-| S1: filter `list` by status | #1 | #3 | Open, waiting for review | Review, then merge |
-| S3: reading stats | #4 | #6 | Open, waiting for review | Review, then merge |
-| S6: validate `add` + Stop hook | none (#5 closed as duplicate) | #7 | Open, waiting for review | Review, then merge |
-| S2: search by title or author | #2 | none | Not started | Decide when to start |
-| C2: versioned file format | none yet | none | Next ([D-0001](decisions/D-0001-storage-change-order.md)) | Maintainer opens the issue |
-| C1: tags (file format version 3) | none yet | none | Can run in parallel; merges after C2 ([D-0001](decisions/D-0001-storage-change-order.md)) | Issue opened; before merge: C2 merged, then merge `origin/main`, adapt to v2, become v3 with migration |
+| C: versioned file format (priority 4.0) | C2 #14 | none | Not started | Start. Merges first ([D-0001](decisions/D-0001-storage-change-order.md)) |
+| B: tags, file format version 3 (priority 3.0) | C1 #13 | none | Not started | Start in parallel with C. Before merge: C2 and S5 merged, then merge `origin/main`, adapt to v2, become v3 with migration ([D-0001](decisions/D-0001-storage-change-order.md)) |
+| A: export, remove, search (priority 2.3) | S4 #9, then S5 #10, then S2 #2 | none | Not started | Start S4. One branch and PR per issue; S4 and S2 merge any time, S5 before C1 |
+
+## Done
+
+| Work | Issue | PR | Merged |
+| --- | --- | --- | --- |
+| S1: filter `list` by status | #1 | #3 | 2026-12-02 |
+| S3: reading stats | #4 | #6 | 2026-12-02 |
+| S6: validate `add` + Stop hook | #11 (closed with a link to #7; #5 closed as duplicate) | #7 | 2026-12-02 |
+| Lab 4: agent contract and knowledge base | none | #8 | 2026-12-02 |
+
+## Not ready
+
+- S7 (#12), book clubs: needs a comment with questions and options, and a
+  human decision, before it becomes issues.
 
 ## Blockers
 
-- S1, S3 and S6 can't merge until the maintainer reviews them.
-- C2 and C1 can't start until they have GitHub issues.
-- PR #7 closes no issue. Accepted as an exception for now: Lab 5 creates
-  the S6 issue and closes it with a link to PR #7.
-- The Stop hook only exists on PR #7's branch until that merges.
+- C1 (#13) can't merge until C2 (#14) is merged
+  ([D-0001](decisions/D-0001-storage-change-order.md)) and S5 (#10) is merged
+  (both change `shelf/store.py` near `add`).
+
+## Follow-ups
+
+- Export includes tags (S4 x C1): open the issue after C1 merges.
 
 ## Links
 
+- Tracks and priorities: [`tracks.md`](tracks.md)
 - Decisions: [`kb/decisions/`](decisions/) ([D-0001](decisions/D-0001-storage-change-order.md): C2 before C1)
 - Agent contract: [`AGENTS.md`](../AGENTS.md)
 - Issues: https://github.com/guillelpnz/shelf/issues
