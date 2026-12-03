@@ -10,7 +10,7 @@ STATUSES = ("to-read", "reading", "done")
 # The version of the shelf file format that this program writes. Bump it, and
 # add a migration step in ``shelf/store.py``, whenever the stored fields of
 # ``Book`` change (D-0001).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def normalize_tag(tag: str) -> str:

@@ -69,7 +69,7 @@ class AddCommandTest(ShelfTestCase):
         self.assertRejectedWithUsage(result, "shelf add: error: tag must not be empty")
 
     def stored_books(self):
-        return json.loads(self.shelf_path.read_text(encoding="utf-8"))
+        return json.loads(self.shelf_path.read_text(encoding="utf-8"))["books"]
 
     def assertRejectedWithUsage(self, result, error_line):
         self.assertEqual(result.returncode, 2, result.stderr)
