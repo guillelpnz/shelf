@@ -8,6 +8,16 @@ from datetime import datetime, timezone
 STATUSES = ("to-read", "reading", "done")
 
 
+def normalize_tag(tag: str) -> str:
+    """A tag as it is stored: without surrounding spaces, in lowercase."""
+    return tag.strip().lower()
+
+
+def normalize_tags(tags: list[str]) -> list[str]:
+    """Normalized tags without duplicates, in the order first given."""
+    return list(dict.fromkeys(normalize_tag(tag) for tag in tags))
+
+
 def now() -> str:
     """The current time as an ISO 8601 timestamp in UTC, to the second."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -21,6 +31,7 @@ class Book:
     status: str = "to-read"
     added_at: str = field(default_factory=now)
     finished_at: str | None = None
+    tags: list[str] = field(default_factory=list)
 
     def move_to(self, status: str) -> None:
         """Change the status and record when the book was finished."""
@@ -35,4 +46,7 @@ class Book:
         return cls(**data)
 
     def __str__(self) -> str:
-        return f"#{self.id} [{self.status}] {self.title} by {self.author}"
+        line = f"#{self.id} [{self.status}] {self.title} by {self.author}"
+        if self.tags:
+            line += f" ({', '.join(self.tags)})"
+        return line
