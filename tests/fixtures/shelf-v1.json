@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "title": "Dune",
+    "author": "Frank Herbert",
+    "status": "to-read",
+    "added_at": "2026-01-05T10:00:00+00:00",
+    "finished_at": null
+  },
+  {
+    "id": 2,
+    "title": "Kindred",
+    "author": "Octavia E. Butler",
+    "status": "reading",
+    "added_at": "2026-02-10T09:30:00+00:00",
+    "finished_at": null
+  },
+  {
+    "id": 3,
+    "title": "The Dispossessed",
+    "author": "Ursula K. Le Guin",
+    "status": "done",
+    "added_at": "2026-03-01T08:00:00+00:00",
+    "finished_at": "2026-04-12T21:15:00+00:00"
+  }
+]
