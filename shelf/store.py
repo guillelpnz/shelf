@@ -1,8 +1,13 @@
 """Reading and writing the shelf file.
 
 The shelf is one JSON file: ``~/.shelf.json``, or the file named by the
-``SHELF_PATH`` environment variable. The file is a JSON list with one object
-per book (see ``Book.to_dict``).
+``SHELF_PATH`` environment variable.
+
+Version 2, the current format, is a JSON object
+``{"version": 2, "books": [...]}`` with one object per book (see
+``Book.to_dict``). Version 1 was a bare JSON list of the same book objects.
+Loading migrates an older file in memory, one version at a time; it never
+rewrites the file. The next save writes the current version.
 """
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ import json
 import os
 from pathlib import Path
 
-from shelf.models import Book
+from shelf.models import SCHEMA_VERSION, Book
 
 PATH_VARIABLE = "SHELF_PATH"
 
@@ -23,6 +28,23 @@ class ShelfError(Exception):
 class BookNotFound(ShelfError):
     def __init__(self, book_id: int) -> None:
         super().__init__(f"no book with id {book_id}")
+
+
+class UnsupportedVersion(ShelfError):
+    def __init__(self, version: object) -> None:
+        super().__init__(f"unsupported shelf file version {version}")
+
+
+def _v1_to_v2(records: list[dict]) -> list[dict]:
+    """Version 2 only wraps the list in an object: the books are unchanged."""
+    return records
+
+
+# One step per version: MIGRATIONS[n] turns the book records of a version n
+# file into those of version n + 1.
+MIGRATIONS = {
+    1: _v1_to_v2,
+}
 
 
 def default_path() -> Path:
@@ -38,15 +60,24 @@ class Store:
     def load(self) -> list[Book]:
         if not self.path.exists():
             return []
-        records = json.loads(self.path.read_text(encoding="utf-8"))
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            version, records = 1, data
+        else:
+            version, records = data["version"], data["books"]
+        if version not in MIGRATIONS and version != SCHEMA_VERSION:
+            raise UnsupportedVersion(version)
+        while version < SCHEMA_VERSION:
+            records = MIGRATIONS[version](records)
+            version += 1
         return [Book.from_dict(record) for record in records]
 
     def save(self, books: list[Book]) -> None:
-        records = [book.to_dict() for book in books]
+        data = {"version": SCHEMA_VERSION, "books": [book.to_dict() for book in books]}
         # Write a temporary file and swap it in, so an interrupted save
         # never leaves a half-written shelf behind.
         temporary = self.path.with_name(self.path.name + ".tmp")
-        temporary.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         temporary.replace(self.path)
 
     def add(self, title: str, author: str, status: str = "to-read") -> Book:
