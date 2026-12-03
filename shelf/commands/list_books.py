@@ -14,12 +14,15 @@ def register(subparsers) -> None:
         "--status", choices=STATUSES, help="only show books with this status"
     )
     parser.add_argument("--tag", help="only show books with this tag (ignoring case)")
-    parser.set_defaults(handler=run)
+    parser.set_defaults(handler=run, parser=parser)
 
 
 def run(args: argparse.Namespace, store: Store) -> int:
-    books = store.load()
     tag = normalize_tag(args.tag) if args.tag is not None else None
+    if tag == "":
+        # parser.error prints the usage line and the message, then exits with 2.
+        args.parser.error("tag must not be empty")
+    books = store.load()
     if args.status is not None:
         books = [book for book in books if book.status == args.status]
     if tag is not None:

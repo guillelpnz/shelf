@@ -185,6 +185,18 @@ class ListByTagTest(ShelfTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "No books with status done and tag sci-fi.\n")
 
+    def test_an_empty_or_blank_tag_is_a_usage_error(self):
+        for tag in ("", "  "):
+            with self.subTest(tag=tag):
+                result = self.shelf("list", "--tag", tag)
+
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("usage: shelf list", result.stderr)
+                self.assertEqual(
+                    result.stderr.splitlines()[-1], "shelf list: error: tag must not be empty"
+                )
+                self.assertEqual(result.stdout, "")
+
     def test_start_and_finish_show_the_tags(self):
         started = self.shelf("start", "1")
         finished = self.shelf("finish", "1")
