@@ -1,10 +1,22 @@
 import json
 import os
+from dataclasses import fields
 from datetime import datetime
+from pathlib import Path
 from unittest import mock
 
-from shelf.store import BookNotFound, Store, default_path
+from shelf.models import SCHEMA_VERSION, Book
+from shelf.store import BookNotFound, ShelfError, Store, UnsupportedVersion, default_path
 from tests.support import ShelfTestCase
+
+V1_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "shelf-v1.json"
+
+# The fields of one stored book, per schema version. A new version adds an
+# entry here; changing Book without one makes StoredFieldsTest fail.
+STORED_FIELDS = {
+    1: {"id", "title", "author", "status", "added_at", "finished_at"},
+    2: {"id", "title", "author", "status", "added_at", "finished_at"},
+}
 
 
 class StoreTest(ShelfTestCase):
@@ -26,16 +38,44 @@ class StoreTest(ShelfTestCase):
             (2, "Kindred", "reading"),
         ])
 
-    def test_the_file_is_a_json_list_of_books(self):
+    def test_a_save_writes_the_current_version_with_its_books(self):
         self.store.add("Dune", "Frank Herbert")
 
         data = json.loads(self.shelf_path.read_text(encoding="utf-8"))
 
-        self.assertIsInstance(data, list)
-        self.assertEqual(
-            set(data[0]),
-            {"id", "title", "author", "status", "added_at", "finished_at", "tags"},
-        )
+        self.assertEqual(set(data), {"version", "books"})
+        self.assertEqual(data["version"], SCHEMA_VERSION)
+        self.assertEqual(data["version"], 2)
+        self.assertEqual(set(data["books"][0]), STORED_FIELDS[SCHEMA_VERSION])
+
+    def test_a_version_1_file_loads_and_the_next_save_writes_the_current_version(self):
+        self.shelf_path.write_bytes(V1_FIXTURE.read_bytes())
+        expected = json.loads(V1_FIXTURE.read_text(encoding="utf-8"))
+
+        books = self.store.load()
+        self.store.save(books)
+
+        data = json.loads(self.shelf_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], SCHEMA_VERSION)
+        self.assertEqual(data["books"], expected)
+
+    def test_the_version_1_fixture_is_what_version_1_wrote(self):
+        records = json.loads(V1_FIXTURE.read_text(encoding="utf-8"))
+
+        self.assertIsInstance(records, list)
+        self.assertEqual(V1_FIXTURE.read_text(encoding="utf-8"),
+                         json.dumps(records, indent=2) + "\n")
+        for record in records:
+            self.assertEqual(set(record), STORED_FIELDS[1])
+
+    def test_an_unknown_version_is_an_error(self):
+        self.shelf_path.write_text('{"version": 99, "books": []}\n', encoding="utf-8")
+
+        with self.assertRaises(UnsupportedVersion) as raised:
+            self.store.load()
+
+        self.assertIsInstance(raised.exception, ShelfError)
+        self.assertEqual(str(raised.exception), "unsupported shelf file version 99")
 
     def test_add_stores_normalized_tags(self):
         self.store.add("Dune", "Frank Herbert", tags=["Sci-Fi", " sci-fi ", "Classics"])
@@ -73,3 +113,53 @@ class StoreTest(ShelfTestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             os.environ.pop("SHELF_PATH", None)
             self.assertEqual(default_path(), self.home / ".shelf.json")
+
+
+class StoredFieldsTest(ShelfTestCase):
+    """Changing the fields of ``Book`` must come with a new schema version."""
+
+    def test_every_version_up_to_the_current_one_pins_its_fields(self):
+        self.assertEqual(set(STORED_FIELDS), set(range(1, SCHEMA_VERSION + 1)))
+
+    def test_the_current_version_stores_exactly_the_book_fields(self):
+        stored = set(Book(id=1, title="Dune", author="Frank Herbert").to_dict())
+
+        self.assertEqual(stored, STORED_FIELDS[SCHEMA_VERSION])
+        self.assertEqual({f.name for f in fields(Book)}, STORED_FIELDS[SCHEMA_VERSION])
+
+
+class FileVersionCommandTest(ShelfTestCase):
+    def test_reading_a_version_1_file_does_not_rewrite_it(self):
+        self.shelf_path.write_bytes(V1_FIXTURE.read_bytes())
+
+        result = self.shelf("list")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Dune", result.stdout)
+        self.assertEqual(self.shelf_path.read_bytes(), V1_FIXTURE.read_bytes())
+
+    def test_a_command_that_saves_upgrades_a_version_1_file(self):
+        self.shelf_path.write_bytes(V1_FIXTURE.read_bytes())
+
+        result = self.shelf("add", "Piranesi", "Susanna Clarke")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(self.shelf_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], SCHEMA_VERSION)
+        self.assertEqual([b["title"] for b in data["books"]],
+                         ["Dune", "Kindred", "The Dispossessed", "Piranesi"])
+
+    def test_every_command_rejects_an_unknown_version_without_touching_the_file(self):
+        original = '{"version": 99, "books": []}\n'
+        self.shelf_path.write_text(original, encoding="utf-8")
+
+        commands = (["list"], ["add", "Dune", "Frank Herbert"], ["start", "1"],
+                    ["finish", "1"], ["stats"])
+        for args in commands:
+            with self.subTest(command=args[0]):
+                result = self.shelf(*args)
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr,
+                                 "shelf: error: unsupported shelf file version 99\n")
+                self.assertEqual(self.shelf_path.read_text(encoding="utf-8"), original)
