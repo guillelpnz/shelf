@@ -1,4 +1,4 @@
-"""shelf add TITLE AUTHOR [--status STATUS]"""
+"""shelf add TITLE AUTHOR [--status STATUS] [--tag TAG ...]"""
 
 from __future__ import annotations
 
@@ -13,6 +13,13 @@ def register(subparsers) -> None:
     parser.add_argument("title")
     parser.add_argument("author")
     parser.add_argument("--status", default="to-read", help="to-read (default), reading or done")
+    parser.add_argument(
+        "--tag",
+        dest="tags",
+        action="append",
+        default=[],
+        help="a topic for the book; repeat to add more than one",
+    )
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -23,6 +30,8 @@ def run(args: argparse.Namespace, store: Store) -> int:
         args.parser.error("title must not be empty")
     if args.status not in STATUSES:
         args.parser.error(f"unknown status {args.status!r} (use to-read, reading or done)")
-    book = store.add(args.title, args.author, args.status)
+    if any(not tag.strip() for tag in args.tags):
+        args.parser.error("tag must not be empty")
+    book = store.add(args.title, args.author, args.status, args.tags)
     print(f"Added {book}")
     return 0

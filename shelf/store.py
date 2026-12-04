@@ -3,9 +3,10 @@
 The shelf is one JSON file: ``~/.shelf.json``, or the file named by the
 ``SHELF_PATH`` environment variable.
 
-Version 2, the current format, is a JSON object
-``{"version": 2, "books": [...]}`` with one object per book (see
-``Book.to_dict``). Version 1 was a bare JSON list of the same book objects.
+Version 3, the current format, is a JSON object
+``{"version": 3, "books": [...]}`` with one object per book (see
+``Book.to_dict``). Version 2 had the same shape, without each book's
+``tags``. Version 1 was a bare JSON list of version 2's book objects.
 Loading migrates an older file in memory, one version at a time; it never
 rewrites the file. The next save writes the current version.
 """
@@ -16,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-from shelf.models import SCHEMA_VERSION, Book
+from shelf.models import SCHEMA_VERSION, Book, normalize_tags
 
 PATH_VARIABLE = "SHELF_PATH"
 
@@ -40,10 +41,19 @@ def _v1_to_v2(records: list[dict]) -> list[dict]:
     return records
 
 
+def _v2_to_v3(records: list[dict]) -> list[dict]:
+    """Version 3 adds each book's tags: books from version 2 have none.
+
+    A record that already has tags keeps them, so no tags are lost.
+    """
+    return [{"tags": [], **record} for record in records]
+
+
 # One step per version: MIGRATIONS[n] turns the book records of a version n
 # file into those of version n + 1.
 MIGRATIONS = {
     1: _v1_to_v2,
+    2: _v2_to_v3,
 }
 
 
@@ -80,10 +90,16 @@ class Store:
         temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         temporary.replace(self.path)
 
-    def add(self, title: str, author: str, status: str = "to-read") -> Book:
+    def add(
+        self,
+        title: str,
+        author: str,
+        status: str = "to-read",
+        tags: list[str] | None = None,
+    ) -> Book:
         books = self.load()
         next_id = max((book.id for book in books), default=0) + 1
-        book = Book(id=next_id, title=title, author=author)
+        book = Book(id=next_id, title=title, author=author, tags=normalize_tags(tags or []))
         book.move_to(status)
         books.append(book)
         self.save(books)
