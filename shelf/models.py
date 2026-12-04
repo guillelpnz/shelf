@@ -19,8 +19,15 @@ def normalize_tag(tag: str) -> str:
 
 
 def normalize_tags(tags: list[str]) -> list[str]:
-    """Normalized tags without duplicates, in the order first given."""
-    return list(dict.fromkeys(normalize_tag(tag) for tag in tags))
+    """Normalized tags without duplicates, in the order first given.
+
+    Raises ``ValueError`` for an empty or blank tag, the same rule the
+    command line applies.
+    """
+    normalized = [normalize_tag(tag) for tag in tags]
+    if "" in normalized:
+        raise ValueError("tag must not be empty")
+    return list(dict.fromkeys(normalized))
 
 
 def now() -> str:

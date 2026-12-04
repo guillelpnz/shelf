@@ -42,8 +42,11 @@ def _v1_to_v2(records: list[dict]) -> list[dict]:
 
 
 def _v2_to_v3(records: list[dict]) -> list[dict]:
-    """Version 3 adds each book's tags: books from version 2 have none."""
-    return [{**record, "tags": []} for record in records]
+    """Version 3 adds each book's tags: books from version 2 have none.
+
+    A record that already has tags keeps them, so no tags are lost.
+    """
+    return [{"tags": [], **record} for record in records]
 
 
 # One step per version: MIGRATIONS[n] turns the book records of a version n

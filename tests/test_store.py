@@ -6,7 +6,14 @@ from pathlib import Path
 from unittest import mock
 
 from shelf.models import SCHEMA_VERSION, Book
-from shelf.store import BookNotFound, ShelfError, Store, UnsupportedVersion, default_path
+from shelf.store import (
+    MIGRATIONS,
+    BookNotFound,
+    ShelfError,
+    Store,
+    UnsupportedVersion,
+    default_path,
+)
 from tests.support import ShelfTestCase
 
 V1_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "shelf-v1.json"
@@ -107,6 +114,43 @@ class StoreTest(ShelfTestCase):
         self.store.add("Dune", "Frank Herbert", tags=["Sci-Fi", " sci-fi ", "Classics"])
 
         books = Store(self.shelf_path).load()
+
+        self.assertEqual(books[0].tags, ["sci-fi", "classics"])
+
+    def test_add_rejects_a_blank_tag_and_saves_nothing(self):
+        for blank in ("", "   "):
+            with self.subTest(tag=blank):
+                with self.assertRaises(ValueError):
+                    self.store.add("Dune", "Frank Herbert", tags=["sci-fi", blank])
+
+                self.assertEqual(Store(self.shelf_path).load(), [])
+
+    def test_the_v2_to_v3_migration_gives_untagged_books_no_tags(self):
+        records = json.loads(V2_FIXTURE.read_text(encoding="utf-8"))["books"]
+
+        migrated = MIGRATIONS[2](records)
+
+        self.assertEqual(len(migrated), len(records))
+        for record in migrated:
+            self.assertEqual(record["tags"], [])
+
+    def test_the_v2_to_v3_migration_keeps_tags_a_record_already_has(self):
+        record = {
+            "id": 1, "title": "Dune", "author": "Frank Herbert", "status": "to-read",
+            "added_at": "2026-11-01T10:00:00+00:00", "finished_at": None,
+            "tags": ["sci-fi"],
+        }
+
+        self.assertEqual(MIGRATIONS[2]([record])[0]["tags"], ["sci-fi"])
+
+    def test_a_version_1_file_with_tags_keeps_them(self):
+        self.shelf_path.write_text(json.dumps([{
+            "id": 1, "title": "Dune", "author": "Frank Herbert", "status": "to-read",
+            "added_at": "2026-11-01T10:00:00+00:00", "finished_at": None,
+            "tags": ["sci-fi", "classics"],
+        }]), encoding="utf-8")
+
+        books = self.store.load()
 
         self.assertEqual(books[0].tags, ["sci-fi", "classics"])
 
