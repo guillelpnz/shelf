@@ -1,24 +1,22 @@
 # Active work
 
-State as of 2026-12-03, checked against GitHub.
+State as of 2026-12-04, checked against GitHub.
 
 ## Current objective
 
-Get shelf ready for book clubs (S7). The file format is versioned (C2,
-version 2); tags (C1) are next and become version 3.
+Get shelf ready for book clubs (S7). The file format is versioned and books
+have tags (file format version 3, C2 then C1).
 
 ## Next step
 
-Review C1 (#18) before merging it (Lab 7), including whether `_v2_to_v3`
-should keep tags already present in a record. Then merge it.
+Prepare S7 (#12): post the questions and options as a comment and get a
+human decision before splitting it into issues.
 
 ## Active tracks
 
 One row per track from [`tracks.md`](tracks.md), highest priority first.
 
-| Track | Issue | PR | State | Next gate |
-| --- | --- | --- | --- | --- |
-| B: tags, file format version 3 (priority 3.0) | C1 #13 | #18 | Ready for review; C2 and S5 merged into the branch | Review (Lab 7), then merge |
+None. Every planned track has merged.
 
 ## Done
 
@@ -32,6 +30,7 @@ One row per track from [`tracks.md`](tracks.md), highest priority first.
 | S5: remove a book | #10 | #16 | 2026-12-03 |
 | S2: search by title or author | #2 | #17 | 2026-12-03 |
 | C2: versioned file format (version 2) | #14 | #19 | 2026-12-03 |
+| C1: tags, file format version 3 (reviewed in two rounds, ledger on the PR) | #13 | #18 | 2026-12-04 |
 
 ## Not ready
 
@@ -44,7 +43,11 @@ None.
 
 ## Follow-ups
 
-- Export includes tags (S4 x C1): open the issue after C1 merges.
+- Export includes tags (S4 x C1): C1 has merged, issue not opened yet.
+- [#20](https://github.com/guillelpnz/shelf/issues/20): follow-ups deferred
+  from the review of #18 (tag characters, hand-edited tags, `lower` vs
+  `casefold`, the version type check, `from_dict` requiring every field, the
+  duplicated blank-tag rule).
 - Malformed shelf files (no `version` or `books`, invalid JSON, `books` not a
   list, an object with `"version": 1`) fail with a `ShelfError`: from #19,
   issue not opened yet.
