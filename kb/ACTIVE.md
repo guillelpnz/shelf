@@ -23,6 +23,10 @@ Outside the tracks, approved by the maintainer on 2026-12-09:
 - Lab 9: team working agreement for coding agents
   (`docs/agentic-working-agreement.md`) plus one deterministic check for one
   of its rules. Branch `lab-9-working-agreement`, no issue.
+- Comment-filter guard: a PreToolUse hook that blocks reading issue and PR
+  comments except through `scripts/read_comments.py`, which keeps only
+  trusted authors (closes an OPEN line in the agreement, section 3). Branch
+  `comment-filter-guard`, stacked on Lab 9, no issue.
 
 ## Done
 
