@@ -9,7 +9,7 @@ told by a stranger to leak what it can read.
 
 | Agent | Private data | Untrusted content | External comms | Identity | Mitigation |
 | --- | --- | --- | --- | --- | --- |
-| Claude Code implementer (local) | yes: the maintainer's `$HOME`, tokens, connectors | yes, reduced: comments are read only through the trusted-author filter, a rule with no guard yet | yes: `gh` with scope `repo`, web | `guillelpnz` token, admin | Comment filter and no links (section 3). OPEN: a guard for the filter, and a non-admin identity |
+| Claude Code implementer (local) | yes: the maintainer's `$HOME`, tokens, connectors | yes, reduced: comments only through `scripts/read_comments.py`, enforced by the `comment_guard.py` hook against habit, not against deliberate bypass | yes: `gh` with scope `repo`, web | `guillelpnz` token, admin | Filtered reader, guard hook and no links (section 3). OPEN: a non-admin identity |
 | Codex reviewer (local) | yes: the maintainer's `$HOME` | yes: PR diffs | no: read-only sandbox, network off | none | Removes the external-comms leg: read-only sandbox, no network, never posts; the maintainer checks each finding before posting |
 | Stop hook (`scripts/stop_gate.py`) | no | no | no | local process | none needed |
 | PR reviewer (planned) | no: Actions, no secrets | yes | yes: posts reviews | Actions `GITHUB_TOKEN` | Removes the private-data leg: CI only, no secrets |

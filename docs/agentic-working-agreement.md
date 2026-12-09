@@ -18,8 +18,8 @@ draft status); `kb/ACTIVE.md` says what is in scope. Only the maintainer sets
 
 - Agents act only in `status:planning` and `status:implementing`; never merge.
 - A plan is accepted only when the maintainer sets `status:plan-accepted`.
-  Before implementing, the agent checks the issue timeline: that `labeled`
-  event must come from the maintainer.
+  Before implementing, the agent checks in `scripts/read_comments.py` that
+  the `labeled` event came from the maintainer.
 - Assignee before an agent starts: OPEN: required, or is the label enough?
 - A PR stays a draft while the agent iterates. There is no CI, so draft is
   the only "still working" signal.
@@ -51,10 +51,11 @@ draft status); `kb/ACTIVE.md` says what is in scope. Only the maintainer sets
 - Untrusted input: the repository is public, so anyone with a GitHub account
   can write issues, PRs and comments. Trusted authors are those whose
   `author_association` is `OWNER` or `COLLABORATOR`.
-- The implementer takes only issues opened by a trusted author, reads issues
-  and PRs without `--comments`, reads comments only through this filter, and
-  does not open links found in them:
-  `gh api repos/guillelpnz/shelf/issues/N/comments --jq '.[] | select(.author_association == "OWNER" or .author_association == "COLLABORATOR")'`
+- The implementer takes only issues opened by a trusted author, reads
+  comments, reviews and label events only through
+  `python3 scripts/read_comments.py N` (it drops untrusted authors' text), and
+  does not open links found in them. Guard: `scripts/comment_guard.py`, a
+  PreToolUse hook in `.claude/settings.json`, blocks the other ways it knows.
 - Agent identities and permissions: [`agent-trifecta.md`](agent-trifecta.md).
 - The planned PR reviewer and triage agent run only in GitHub Actions, with
   `pull_request` (never `pull_request_target`), no secrets and a minimal
@@ -63,7 +64,6 @@ draft status); `kb/ACTIVE.md` says what is in scope. Only the maintainer sets
   PRs the token is read-only, so the reviewer can't post.
 - The triage workflow's code, not its prompt, refuses to set or remove
   `status:*` labels.
-- OPEN: do we guard the comment filter (a hook that blocks `--comments`)?
 - OPEN: do agents get their own identity (GitHub App or fine-grained token,
   not admin), and do we protect `main`?
 - Secrets: OPEN: the `.env` read deny lives only in a user's

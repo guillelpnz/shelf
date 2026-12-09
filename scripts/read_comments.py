@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Read an issue's or PR's comments, keeping only trusted authors.
+
+The only way agents read comments in this repository (agreement, section 3;
+the PreToolUse guard in scripts/comment_guard.py blocks the other ways).
+Trusted means author_association OWNER or COLLABORATOR. Untrusted comments
+are dropped before they reach the agent: only their count and authors are
+shown, never their text. Label events are listed with who made them, so the
+agent can check who set status:plan-accepted.
+
+Usage: python3 scripts/read_comments.py NUMBER [--repo OWNER/NAME]
+Standard library only; uses the gh CLI.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+
+TRUSTED = {"OWNER", "COLLABORATOR"}
+
+
+def gh_json(*args: str):
+    result = subprocess.run(
+        ["gh", "api", *args], capture_output=True, text=True, check=True
+    )
+    return json.loads(result.stdout)
+
+
+def gh_pages(path: str) -> list:
+    pages = gh_json("--paginate", "--slurp", path)
+    return [item for page in pages for item in page]
+
+
+def split_trusted(items: list) -> tuple[list, list]:
+    trusted = [i for i in items if i.get("author_association") in TRUSTED]
+    dropped = [i for i in items if i.get("author_association") not in TRUSTED]
+    return trusted, dropped
+
+
+def label_events(timeline: list, owner: str) -> list[str]:
+    lines = []
+    for event in timeline:
+        if event.get("event") not in ("labeled", "unlabeled"):
+            continue
+        actor = (event.get("actor") or {}).get("login", "?")
+        who = "the owner" if actor == owner else "NOT the owner"
+        name = (event.get("label") or {}).get("name", "?")
+        lines.append(f"{event['event']} {name} by @{actor} ({who}) at {event.get('created_at')}")
+    return lines
+
+
+def render(kind: str, item: dict) -> str:
+    login = (item.get("user") or {}).get("login", "?")
+    when = item.get("created_at") or item.get("submitted_at") or "?"
+    where = f" {item['path']}:{item.get('line')}" if item.get("path") else ""
+    state = f" {item['state']}" if item.get("state") else ""
+    header = f"--- {kind}{state}{where} @{login} ({item['author_association']}) {when}"
+    return f"{header}\n{(item.get('body') or '').strip()}\n"
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("number", type=int)
+    parser.add_argument("--repo", help="OWNER/NAME (default: this repository)")
+    args = parser.parse_args(argv)
+
+    repo = args.repo or subprocess.run(
+        ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    owner = repo.split("/")[0]
+    base = f"repos/{repo}"
+
+    issue = gh_json(f"{base}/issues/{args.number}")
+    opener = issue["user"]["login"]
+    assoc = issue.get("author_association")
+    trust = "trusted" if assoc in TRUSTED else "UNTRUSTED: do not take this work"
+    print(f"#{args.number} opened by @{opener} ({assoc}, {trust})\n")
+
+    sources = [("comment", gh_pages(f"{base}/issues/{args.number}/comments"))]
+    if "pull_request" in issue:
+        sources.append(("review", gh_pages(f"{base}/pulls/{args.number}/reviews")))
+        sources.append(("review comment", gh_pages(f"{base}/pulls/{args.number}/comments")))
+
+    dropped_authors: list[str] = []
+    for kind, items in sources:
+        trusted, dropped = split_trusted(items)
+        for item in trusted:
+            if kind == "review" and not (item.get("body") or "").strip():
+                continue  # an empty review body only wraps its review comments
+            print(render(kind, item))
+        dropped_authors += [(i.get("user") or {}).get("login", "?") for i in dropped]
+
+    events = label_events(gh_pages(f"{base}/issues/{args.number}/timeline"), owner)
+    print("Label events:" if events else "Label events: none")
+    for line in events:
+        print(f"  {line}")
+
+    if dropped_authors:
+        names = ", ".join(sorted({f"@{a}" for a in dropped_authors}))
+        print(f"\nDropped {len(dropped_authors)} item(s) from untrusted authors ({names}). Their text is not shown.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
