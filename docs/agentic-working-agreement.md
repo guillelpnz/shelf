@@ -51,11 +51,11 @@ draft status); `kb/ACTIVE.md` says what is in scope. Only the maintainer sets
 - Untrusted input: the repository is public, so anyone with a GitHub account
   can write issues, PRs and comments. Trusted authors are those whose
   `author_association` is `OWNER` or `COLLABORATOR`.
-- The implementer takes only issues opened by a trusted author, reads
-  comments, reviews and label events only through
+- The implementer takes only issues opened by a trusted author, reads issues
+  and PRs (body, comments, reviews, label events) only through
   `python3 scripts/read_comments.py N` (it drops untrusted authors' text), and
   does not open links found in them. Guard: `scripts/comment_guard.py`, a
-  PreToolUse hook in `.claude/settings.json`, blocks the other ways it knows.
+  PreToolUse hook in `.claude/settings.json`, blocks the common other ways.
 - Agent identities and permissions: [`agent-trifecta.md`](agent-trifecta.md).
 - The planned PR reviewer and triage agent run only in GitHub Actions, with
   `pull_request` (never `pull_request_target`), no secrets and a minimal

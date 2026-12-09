@@ -32,6 +32,18 @@ BLOCKED_COMMANDS = [
     "/opt/homebrew/bin/gh pr view 21 --comments",
     "gh api graphql -f query='{repository{issue(number:20){timelineItems(first:9){nodes{... on IssueComment{body}}}}}}'",
     "curl -s https://API.GitHub.com/repos/o/r/issues/20/comments",
+    "timeout 60 gh pr view 21 --comments",
+    "gtimeout 60 gh issue view 20 --comments",
+    "nice -n 5 gh issue view 20 --comments",
+    "xargs -I{} gh issue view {} --comments <<< 20",
+    "bash -c 'gh issue view 20 --comments'",
+    'sh -c "gh api repos/o/r/issues/20/comments"',
+    "gh api graphql -f query='{repository{pullRequest(number:1){latestOpinionatedReviews(first:9){nodes{body}}}}}'",
+    "gh api graphql -f query=@comments.graphql",
+    "gh api --method GET repos/o/r/issues/20/comments -f per_page=100",
+    'echo "$(gh api repos/o/r/issues/20/comments)"',
+    "curl -s https://github.com/o/r/%69ssues/1",
+    "curl -s https://github.com/o/r/discussions/5",
 ]
 
 ALLOWED_COMMANDS = [
@@ -51,6 +63,12 @@ ALLOWED_COMMANDS = [
     "gh pr comment 21 --body 'fixed the comments' && gh pr view 21",
     "gh pr checks 21",
     "gh issue view 20 -R guillelpnz/shelf",
+    "gh api -X POST repos/o/r/issues/21/comments -f body=Done",
+    "gh api repos/o/r/pulls/21/comments/99/replies -f body=Fixed",
+    "gh api -X POST repos/o/r/pulls/21/reviews -f event=COMMENT",
+    'git commit -m "Address review comments" && git push && gh pr checks 21',
+    'gh pr create --body "Fixes it; handles review comments" && gh pr view --json url',
+    "gh pr view 21 --json url,isDraft",
 ]
 
 
@@ -83,6 +101,8 @@ class CommentGuardTests(ShelfTestCase):
             "https://github.com/o/r/issues/20",
             "https://github.com/o/r/pull/21#issuecomment-1",
             "https://GitHub.com/o/r/issues/20",
+            "https://github.com/o/r/%69ssues/1",
+            "https://github.com/o/r/discussions/5",
         ):
             with self.subTest(url=url):
                 result = self.run_guard("WebFetch", {"url": url, "prompt": "summarise"})
@@ -109,6 +129,9 @@ class CommentGuardTests(ShelfTestCase):
             ("mcp__github__add_issue_comment", {"issue_number": 20, "body": "see comments"}),
             ("mcp__github__create_pull_request_review", {"pullNumber": 21, "body": "reviews"}),
             ("mcp__github__get_issue", {"issue_number": 20}),
+            ("mcp__github__pull_request_review_write", {"body": "Addressed all review comments"}),
+            ("mcp__github__issue_write", {"body": "see comments"}),
+            ("mcp__github__search_issues", {"query": "repo:o/r comments:>3"}),
             ("mcp__claude_ai_Claude_Docs__read_comments", {"id": "x"}),
         ]
         for tool, tool_input in calls:

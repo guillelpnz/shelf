@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Read an issue's or PR's comments, keeping only trusted authors.
+"""Read an issue or PR (title, body, comments), keeping only trusted authors.
 
-The only way agents read comments in this repository (agreement, section 3;
-the PreToolUse guard in scripts/comment_guard.py blocks the other ways).
-Trusted means author_association OWNER or COLLABORATOR. Untrusted comments
-are dropped before they reach the agent: only their count and authors are
-shown, never their text. Label events are listed with who made them, so the
-agent can check who set status:plan-accepted.
+The way agents read issues and PRs in this repository (agreement, section 3;
+the PreToolUse guard in scripts/comment_guard.py blocks the common other
+ways to read comments). Trusted means author_association OWNER or
+COLLABORATOR. Untrusted text is dropped before it reaches the agent: the
+title and body only when the opener is untrusted, and for comments only
+their count and authors are shown. Label events are listed with who made
+them, so the agent can check who set status:plan-accepted.
 
 Usage: python3 scripts/read_comments.py NUMBER [--repo OWNER/NAME]
 Standard library only; uses the gh CLI.
@@ -22,11 +23,19 @@ import sys
 TRUSTED = {"OWNER", "COLLABORATOR"}
 
 
-def gh_json(*args: str):
-    result = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+def gh(*args: str) -> str:
+    result = subprocess.run(["gh", *args], capture_output=True, text=True)
     if result.returncode != 0:
-        sys.exit(f"read_comments.py: gh api {' '.join(args)} failed: {result.stderr.strip()}")
-    return json.loads(result.stdout)
+        sys.exit(f"read_comments.py: gh {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def gh_json(*args: str):
+    output = gh("api", *args)
+    try:
+        return json.loads(output)
+    except json.JSONDecodeError as error:
+        sys.exit(f"read_comments.py: gh api {' '.join(args)} returned invalid JSON ({error})")
 
 
 def gh_pages(path: str) -> list:
@@ -69,10 +78,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repo", help="OWNER/NAME (default: this repository)")
     args = parser.parse_args(argv)
 
-    repo = args.repo or subprocess.run(
-        ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip()
+    repo = args.repo or gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
     owner = repo.split("/")[0]
     base = f"repos/{repo}"
 
@@ -80,7 +86,11 @@ def main(argv: list[str]) -> int:
     opener = issue["user"]["login"]
     assoc = issue.get("author_association")
     trust = "trusted" if assoc in TRUSTED else "UNTRUSTED: do not take this work"
-    print(f"#{args.number} opened by @{opener} ({assoc}, {trust})\n")
+    print(f"#{args.number} opened by @{opener} ({assoc}, {trust})")
+    if assoc in TRUSTED:
+        print(f"Title: {issue.get('title', '')}\n\n{(issue.get('body') or '').strip()}\n")
+    else:
+        print("Title and body withheld: the opener is not trusted.\n")
 
     sources = [("comment", gh_pages(f"{base}/issues/{args.number}/comments"))]
     if "pull_request" in issue:

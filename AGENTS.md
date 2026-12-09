@@ -23,8 +23,8 @@
 - Run: `python3 -m shelf --help`
 - Test: `python3 -m unittest` from the repository root (`-v` for names).
 - Once per clone: `git config core.hooksPath .githooks` (commit trailer check).
-- Read issue or PR comments: `python3 scripts/read_comments.py NUMBER`. Use
-  no other way; a hook blocks the common ones, on every repository.
+- Read an issue or PR (body, comments, reviews): `python3 scripts/read_comments.py
+  NUMBER`. Use no other way; a hook blocks the common ones, on every repository.
 
 ## Rules for every change
 
