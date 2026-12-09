@@ -1,6 +1,6 @@
 # Active work
 
-State as of 2026-12-04, checked against GitHub.
+State as of 2026-12-09, checked against GitHub.
 
 ## Current objective
 
@@ -16,7 +16,13 @@ human decision before splitting it into issues.
 
 One row per track from [`tracks.md`](tracks.md), highest priority first.
 
-None. Every planned track has merged.
+Every planned track has merged.
+
+Outside the tracks, approved by the maintainer on 2026-12-09:
+
+- Lab 9: team working agreement for coding agents
+  (`docs/agentic-working-agreement.md`) plus one deterministic check for one
+  of its rules. Branch `lab-9-working-agreement`, no issue.
 
 ## Done
 
