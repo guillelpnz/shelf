@@ -23,9 +23,9 @@ TRUSTED = {"OWNER", "COLLABORATOR"}
 
 
 def gh_json(*args: str):
-    result = subprocess.run(
-        ["gh", "api", *args], capture_output=True, text=True, check=True
-    )
+    result = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"read_comments.py: gh api {' '.join(args)} failed: {result.stderr.strip()}")
     return json.loads(result.stdout)
 
 
@@ -41,6 +41,8 @@ def split_trusted(items: list) -> tuple[list, list]:
 
 
 def label_events(timeline: list, owner: str) -> list[str]:
+    # The repository owner stands for "the maintainer" (agreement, section 1).
+    # True for a personal repository; revisit if it moves to an organisation.
     lines = []
     for event in timeline:
         if event.get("event") not in ("labeled", "unlabeled"):

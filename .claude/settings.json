@@ -13,7 +13,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|WebFetch",
+        "matcher": "Bash|WebFetch|mcp__.*",
         "hooks": [
           {
             "type": "command",

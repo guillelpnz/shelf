@@ -23,6 +23,15 @@ BLOCKED_COMMANDS = [
     "echo $(gh api repos/o/r/issues/1/comments)",
     "curl -s https://api.github.com/repos/o/r/issues/20/comments",
     "curl -s https://github.com/o/r/pull/21",
+    "gh issue view 20 -c",
+    "gh pr view 21 -c",
+    "gh pr view 21 -wc",
+    "GH_PAGER=cat gh issue view 20 --comments",
+    "env gh api repos/o/r/issues/20/comments",
+    "NO_COLOR=1 env gh pr view 21 --comments",
+    "/opt/homebrew/bin/gh pr view 21 --comments",
+    "gh api graphql -f query='{repository{issue(number:20){timelineItems(first:9){nodes{... on IssueComment{body}}}}}}'",
+    "curl -s https://API.GitHub.com/repos/o/r/issues/20/comments",
 ]
 
 ALLOWED_COMMANDS = [
@@ -39,6 +48,9 @@ ALLOWED_COMMANDS = [
     "echo 'see https://github.com/o/r/pull/21'",
     "git push -u origin comment-filter-guard",
     "python3 -m unittest",
+    "gh pr comment 21 --body 'fixed the comments' && gh pr view 21",
+    "gh pr checks 21",
+    "gh issue view 20 -R guillelpnz/shelf",
 ]
 
 
@@ -67,7 +79,11 @@ class CommentGuardTests(ShelfTestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_fetching_an_issue_or_pr_page_is_blocked(self) -> None:
-        for url in ("https://github.com/o/r/issues/20", "https://github.com/o/r/pull/21#issuecomment-1"):
+        for url in (
+            "https://github.com/o/r/issues/20",
+            "https://github.com/o/r/pull/21#issuecomment-1",
+            "https://GitHub.com/o/r/issues/20",
+        ):
             with self.subTest(url=url):
                 result = self.run_guard("WebFetch", {"url": url, "prompt": "summarise"})
                 self.assertEqual(result.returncode, 2)
@@ -75,6 +91,36 @@ class CommentGuardTests(ShelfTestCase):
     def test_fetching_other_pages_is_allowed(self) -> None:
         result = self.run_guard("WebFetch", {"url": "https://docs.python.org/3/", "prompt": "x"})
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_github_mcp_reads_are_blocked(self) -> None:
+        calls = [
+            ("mcp__github__get_issue_comments", {"owner": "o", "repo": "r", "issue_number": 20}),
+            ("mcp__github__get_pull_request_reviews", {"pullNumber": 21}),
+            ("mcp__claude_ai_Github_MCP_temporal__issue_read", {"method": "get_comments", "issue_number": 20}),
+            ("mcp__github__pull_request_read", {"method": "get_review_comments", "pullNumber": 21}),
+        ]
+        for tool, tool_input in calls:
+            with self.subTest(tool=tool):
+                result = self.run_guard(tool, tool_input)
+                self.assertEqual(result.returncode, 2)
+
+    def test_github_mcp_writes_and_other_servers_are_allowed(self) -> None:
+        calls = [
+            ("mcp__github__add_issue_comment", {"issue_number": 20, "body": "see comments"}),
+            ("mcp__github__create_pull_request_review", {"pullNumber": 21, "body": "reviews"}),
+            ("mcp__github__get_issue", {"issue_number": 20}),
+            ("mcp__claude_ai_Claude_Docs__read_comments", {"id": "x"}),
+        ]
+        for tool, tool_input in calls:
+            with self.subTest(tool=tool):
+                result = self.run_guard(tool, tool_input)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_malformed_event_fails_closed(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(GUARD)], input="not json", capture_output=True, text=True, check=False
+        )
+        self.assertEqual(result.returncode, 2)
 
     def test_other_tools_are_ignored(self) -> None:
         result = self.run_guard("Read", {"file_path": "/x/issues/20/comments"})

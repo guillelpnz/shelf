@@ -101,6 +101,14 @@ class ReadCommentsTests(ShelfTestCase):
         result = self.run_reader(data, 20)
         self.assertIn("UNTRUSTED: do not take this work", result.stdout)
 
+    def test_gh_failure_is_reported_with_its_cause(self) -> None:
+        data = self.issue_data()
+        del data["repos/o/r/issues/20/comments"]
+        result = self.run_reader(data, 20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fake gh: no data for repos/o/r/issues/20/comments", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_pull_request_reviews_are_filtered_too(self) -> None:
         data = {
             "repos/o/r/issues/21": {
