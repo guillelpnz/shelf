@@ -6,6 +6,8 @@
    for review. Read it before anything else.
 2. `kb/decisions/`: recorded decisions (`D-NNNN`). Follow them; to change
    one, propose a new decision instead of working around it.
+3. `docs/agentic-working-agreement.md`: board and gates, review policy,
+   security rules (which issue and PR text you may act on) and disclosure.
 
 ## Where things live
 
@@ -20,6 +22,7 @@
 
 - Run: `python3 -m shelf --help`
 - Test: `python3 -m unittest` from the repository root (`-v` for names).
+- Once per clone: `git config core.hooksPath .githooks` (commit trailer check).
 
 ## Rules for every change
 
@@ -40,4 +43,5 @@
 - `python3 -m unittest` passes.
 - The Stop hook passes.
 - Every new behavior has a test that fails when the change is reverted.
-- The pull request closes its issue.
+- The pull request closes its issue. Work the maintainer approved in
+  `kb/ACTIVE.md` without an issue is exempt.
